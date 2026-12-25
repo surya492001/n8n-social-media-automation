@@ -8,7 +8,7 @@ It runs on free hosting plans, so your computer can stay off.
 
 ```mermaid
 flowchart LR
-    A[Supabase cron<br/>8:40 to 8:50 AM] -->|wakes| B[n8n on Render]
+    A[Supabase cron<br/>or cron-job.org] -->|wakes| B[n8n on Render]
     B -->|9:00 AM| C[AI writes 3 posts<br/>OpenRouter]
     C --> D[Checks: source, date,<br/>length, repeats]
     D --> E{You approve<br/>on Telegram?}
@@ -26,6 +26,7 @@ flowchart LR
 |---|---|---|
 | [Render](https://render.com) | Runs n8n | Free plan |
 | [Supabase](https://supabase.com) | Stores n8n's data and wakes n8n each morning | Free plan |
+| [cron-job.org](https://cron-job.org) | Backup way to wake n8n (optional) | Free |
 | [Buffer](https://buffer.com) | Holds the approved drafts | Free plan |
 | [Telegram](https://telegram.org) | Approve or reject buttons | Free |
 | [OpenRouter](https://openrouter.ai) | The AI that writes the posts | **Pay per use** |
@@ -165,19 +166,19 @@ Leave the main workflow **Inactive** for now.
 
 **Telegram chat ID**
 
-Put your chat ID in the **Chat ID** field of all four Telegram steps: three in the main workflow and one in the error alerts workflow.
+Replace `YOUR_TELEGRAM_CHAT_ID` with your chat ID in the **Chat ID** field of all four Telegram steps: three in the main workflow and one in the error alerts workflow.
 
 **Buffer channels**
 
 Open **Build Buffer Request** and put your channel IDs in this line:
 
 ```js
-const CH = {"linkedin":"YOUR_ID","twitter":"YOUR_ID","instagram":"YOUR_ID"};
+const CH = {"linkedin":"YOUR_LINKEDIN_CHANNEL_ID","twitter":"YOUR_TWITTER_CHANNEL_ID","instagram":"YOUR_INSTAGRAM_CHANNEL_ID"};
 ```
 
 **Topics**
 
-The prompts are in **Write LinkedIn**, **Write X** and **Write Instagram**. The LinkedIn and X prompts cover AI, science and technology. The Instagram one covers cricket and names a specific page, so change it to suit your own account. Keep the "Return ONLY valid JSON" part, because the next steps depend on it.
+The prompts are in **Write LinkedIn**, **Write X** and **Write Instagram**. The LinkedIn and X prompts cover AI, science and technology. The Instagram one covers cricket. Replace `@your_page` with your own page, and change the topic if you like. Keep the "Return ONLY valid JSON" part, because the next steps depend on it.
 
 Click **Save** in both workflows.
 
@@ -191,7 +192,17 @@ Click **Save** in both workflows.
 
 ## Step 7: Wake n8n every morning
 
-Render's free plan puts n8n to sleep after 15 minutes without visitors. A sleeping n8n can't start its own 9:00 timer, so something has to wake it first. Supabase can do this for free.
+Render's free plan puts n8n to sleep after 15 minutes without visitors. A sleeping n8n can't start its own 9:00 timer, so something has to wake it first. There are two free ways to do this:
+
+| | Option A: Supabase cron | Option B: cron-job.org |
+|---|---|---|
+| **Extra account** | No, you already have Supabase | Yes |
+| **Setup** | A few lines of SQL | A web form |
+| **Use it as** | The main method | A backup |
+
+You only need one, but you can run both. They only open n8n's health page, so using both doesn't create duplicate posts.
+
+### Option A: Supabase cron (recommended)
 
 1. In Supabase, open **Database > Extensions** and turn on `pg_cron` and `pg_net`.
 2. Open the **SQL Editor** and run this with your own address:
@@ -211,7 +222,23 @@ Render's free plan puts n8n to sleep after 15 minutes without visitors. A sleepi
 
 **The schedule is in UTC.** `10,15,20 3 * * *` means 03:10, 03:15 and 03:20 UTC, which is 8:40, 8:45 and 8:50 AM in India. For another time zone, choose times 10 to 20 minutes before your 9:00 AM and convert them to UTC.
 
-**Test it while n8n is asleep.** A test while n8n is already awake doesn't prove anything.
+### Option B: cron-job.org
+
+1. Sign up at [cron-job.org](https://cron-job.org) and click **Create cronjob**.
+2. **Title:** `Wake n8n`
+3. **URL:** `https://your-app.onrender.com/healthz`
+4. Under **Execution schedule**, choose **Custom** and enter `*/5 8-9 * * *`. This calls n8n every 5 minutes from 8:00 to 9:55 AM.
+5. Open the **Advanced** tab and set **Time zone** to yours, for example `Asia/Kolkata`. It may be set to UTC, which would wake n8n at the wrong time.
+6. Go back to **Common** and check that **Next executions** shows 8:00 AM.
+7. Click **Test run**. You should see `200 OK` if n8n is awake. Then click **Create**.
+
+cron-job.org stops waiting after 30 seconds, and n8n can take longer than that to start. In our setup, its calls failed one morning and n8n stayed asleep, which is why Supabase is the main method here. If you use it, check **History** after the first morning.
+
+### Test it while n8n is asleep
+
+A test while n8n is already awake doesn't prove anything. Test one option at a time, so you know which one woke it.
+
+**For Supabase:**
 
 1. Close every n8n tab and wait at least 20 minutes.
 2. Run this in the SQL Editor:
@@ -235,6 +262,8 @@ Render's free plan puts n8n to sleep after 15 minutes without visitors. A sleepi
 
 The first request may time out while n8n starts. That's fine if a later one returns `200`.
 
+**For cron-job.org:** wait until n8n has been closed for at least 20 minutes, open your job, click **Test run**, and check Render's **Logs** in the same way.
+
 ## Step 8: Turn it on
 
 Switch the main workflow from **Inactive** to **Active**. The error alerts workflow can stay inactive, because n8n runs it automatically when the main one fails.
@@ -247,10 +276,10 @@ If you also run this workflow on another computer, turn that one off, or you'll 
 
 | To change | Do this |
 |---|---|
-| Posting time | Edit **Schedule Trigger**, then move the Supabase wake-up times to match |
+| Posting time | Edit **Schedule Trigger**, then move the wake-up times to match |
 | Publish instead of saving drafts | In **Build Buffer Request**, set `DRAFT_ONLY = false`. Approved posts are then scheduled about 2 minutes after you approve them |
 | The AI model | Edit **OpenRouter Chat Model**. Choose one that can search the web |
-| Stop the wake-up | Run `select cron.unschedule('wake-n8n');` in Supabase |
+| Stop the wake-up | Supabase: run `select cron.unschedule('wake-n8n');`. cron-job.org: click **Edit** and turn off **Enable job** |
 
 ## Troubleshooting
 
