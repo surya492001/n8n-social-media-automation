@@ -1,0 +1,51 @@
+{
+  "name": "Error Alerts to Telegram",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "43134a3e-82f3-4fce-9c3f-168c0306aa01",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=⚠️ n8n workflow failed: {{ $json.workflow?.name || 'Unknown' }}\nStep: {{ $json.execution?.lastNodeExecuted || 'Trigger' }}\nError: {{ String($json.execution?.error?.message || $json.trigger?.error?.message || 'Unknown error').slice(0, 500).replace(/[_*`\\[\\]]/g, ' ') }}\n\nOpen Executions in n8n to see the details.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "9354f61a-1c05-4ce9-9cc3-5cfb13fd8d0e",
+      "name": "Send a text message",
+      "webhookId": "2c69d4de-637c-4e30-bfe5-f435d6bf6b28"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

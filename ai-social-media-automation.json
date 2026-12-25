@@ -1,0 +1,659 @@
+{
+  "name": "AI Social Media Automation v2",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1376,
+        -352
+      ],
+      "name": "Schedule Trigger",
+      "id": "a6475dd0-50e3-47bb-8eab-57aabd694747"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1376,
+        176
+      ],
+      "name": "Run now (test)",
+      "id": "5a7806ea-25e2-4a9e-bcbd-994058661d4c"
+    },
+    {
+      "parameters": {
+        "model": "perplexity/sonar-pro",
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -864,
+        -96
+      ],
+      "name": "OpenRouter Chat Model",
+      "id": "5286c9a4-5048-40d9-9a4a-2c922bfd6997"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nconst recent = (sd.recent_linkedin || []).slice(-20).join(' | ') || 'none yet';\nreturn [{ json: { platform: 'linkedin', today: new Date().toISOString().slice(0,10), recent } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1152,
+        -208
+      ],
+      "name": "Prep LinkedIn",
+      "id": "23bfe050-6ebd-48aa-aadb-c6ed6392565e"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $json.today }} (UTC). Use live web search. Topics already used recently, do NOT repeat them: {{ $json.recent }}.\n\nResearch and draft ONE LinkedIn post about a DIFFERENT, very recent, verified science, technology, or AI development. Prioritize news or research published in the past 24 to 72 hours; if nothing suitable, expand to the past 7 days. Avoid old evergreen facts, recycled news and repeated topics. Verify key claims against credible primary sources (original paper, company or lab blog, official release), not aggregators. Give the original source URL and the exact publication date, and keep publication date separate from event date. Choose the best item from the last 7 days that you can support with at least one reliable source (the primary source if available, otherwise a reputable news outlet, and say so in notes). Return status NO_SUITABLE_TOPIC only if you find nothing at all from the last 7 days. Write an engaging, accurate, concise LinkedIn post: strong hook, natural professional tone, short paragraphs, why it matters, the source URL in the post, and exactly 3 relevant hashtags at the end. Use commas, colons or periods instead of em dashes.\n\nFRESHNESS: the story must be published within the last 72 hours whenever possible (never older than 7 days), and must be a different story from every topic in the used list above and from any story you might have picked on a previous day. Always state the real publication date shown on the source page.\n\nIMAGE: if you can find a relevant, clear, direct https link to a JPG or PNG image for this topic (for example the main image from the source article or official release, or a news photo of the event), put it in image_url and note where it came from in image_credit. A verified licence is not required, so do not reject a topic because of image rights; leave image_url empty only if you truly find no image. Never invent URLs, dates, statistics or quotes. Do not use em dashes anywhere.\n\nReturn ONLY valid JSON, no markdown fences, with exactly these keys:\n{\"status\":\"READY or NO_SUITABLE_TOPIC\",\"topic\":\"short topic label\",\"post_text\":\"the full post text ready to publish\",\"source_name\":\"\",\"source_url\":\"original primary source URL\",\"publication_date\":\"YYYY-MM-DD\",\"event_date\":\"YYYY-MM-DD or empty\",\"image_url\":\"direct https link to jpg or png, or empty\",\"image_license\":\"\",\"image_credit\":\"\",\"image_headline\":\"\",\"image_stats\":\"\",\"notes\":\"anything the reviewer should double check\"}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        -928,
+        -320
+      ],
+      "name": "Write LinkedIn",
+      "id": "c8791fb9-d22d-4cf6-a26b-26f6bc49aabe",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const P = 'linkedin', LABEL = 'LINKEDIN';\nconst sd = $getWorkflowStaticData('global');\nconst raw = String($input.first().json.text || $input.first().json.output || '');\nlet d;\ntry { d = JSON.parse(raw.match(/\\{[\\s\\S]*\\}/)[0]); } catch (e) {\n  return [{ json: { platform: P, ok: false, telegram_text: LABEL + ': NOT READY. The model did not return valid JSON. Nothing was published.' } }];\n}\nconst clean = s => String(s || '').replace(/\\s*\\u2014\\s*/g, ', ').trim();\nconst post = clean(d.post_text);\nconst hard = [], soft = [];\nif (d.status !== 'READY' || !post) hard.push('No suitable recent topic found');\nif (!/^https:\\/\\//.test(d.source_url || '')) hard.push('Missing or invalid source URL');\nconst pub = new Date(d.publication_date);\nif (isNaN(pub)) hard.push('Publication date missing or unreadable');\nelse if ((Date.now() - pub.getTime()) / 864e5 > 8) hard.push('Source is older than 7 days');\nif ((sd.urls_linkedin || []).includes(d.source_url)) hard.push('Source URL already used before (repeat topic)');\nconst tags = (post.match(/#\\w+/g) || []).length;\nlet wlen = 0;\nif (P === 'linkedin' && tags !== 3) soft.push('Hashtags: ' + tags + ' (need exactly 3)');\nif (P === 'twitter') {\n  const t = post.replace(/https?:\\/\\/\\S+/g, 'x'.repeat(23));\n  for (const ch of t) { const c = ch.codePointAt(0); wlen += (c > 0x10FF && !(c >= 0x2000 && c <= 0x20FF) && !(c >= 0x2190 && c <= 0x23FF)) || c > 0xFFFF ? 2 : 1; }\n  if (wlen > 280) hard.push('X weighted length ' + wlen + ' is over 280');\n  else if (wlen < 230 || wlen > 270) soft.push('X weighted length ' + wlen + ' is outside 230-270');\n}\nif (P === 'instagram') { if (tags < 3 || tags > 10) soft.push('Hashtags: ' + tags); if (!d.image_url) soft.push('No licensed image found: Instagram needs one, so publishing will be blocked unless you add an image'); }\nif (d.image_url && !/^https:\\/\\/\\S+\\.(jpe?g|png)/i.test(d.image_url)) soft.push('Image URL is not a direct jpg/png link');\nif (d.notes) soft.push('Model note: ' + d.notes);\nconst ok = hard.length === 0;\nif (ok) {\n  sd.recent_linkedin = [...(sd.recent_linkedin || []), d.topic].slice(-20);\n  sd.urls_linkedin = [...(sd.urls_linkedin || []), d.source_url].slice(-40);\n}\nconst lines = [LABEL + (ok ? ' DRAFT' : ': NOT READY'), ''];\nif (!ok) { lines.push(hard.join('; '), 'Nothing was published.'); }\nelse {\n  lines.push('Topic: ' + d.topic, 'Source: ' + d.source_name + ' ' + d.source_url, 'Published: ' + d.publication_date + (d.event_date ? ' | Event: ' + d.event_date : ''), '', '-----', post, '-----');\n  if (P === 'twitter') lines.push('X weighted characters: ' + wlen + ' / 280');\n  if (P === 'instagram') lines.push('Image headline: ' + d.image_headline, 'Image stats: ' + d.image_stats);\n  lines.push('Image: ' + (d.image_url || 'NONE') + (d.image_license ? ' | License: ' + d.image_license : '') + (d.image_credit ? ' | Credit: ' + d.image_credit : ''));\n  if (soft.length) lines.push('', 'Check: ' + soft.join(' ; '));\n  lines.push('', 'Save this as a DRAFT in Buffer for review?');\n}\nreturn [{ json: { platform: P, ok, post_text: post, image_url: d.image_url || '', telegram_text: lines.join('\\n') } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -576,
+        -208
+      ],
+      "name": "Check LinkedIn",
+      "id": "c01aa050-90f6-4065-b501-3daace8e3c6e"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nconst recent = (sd.recent_twitter || []).slice(-20).join(' | ') || 'none yet';\nreturn [{ json: { platform: 'twitter', today: new Date().toISOString().slice(0,10), recent } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1152,
+        80
+      ],
+      "name": "Prep X",
+      "id": "a0b438e7-1b80-4d03-9f55-c25e707912b4"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $json.today }} (UTC). Use live web search. Topics already used recently, do NOT repeat them: {{ $json.recent }}.\n\nResearch ONE fresh, noteworthy, verifiable AI or technology development, preferably from the previous 24 to 48 hours (up to 7 days only if nothing else). Write ONE growth-focused X post STRICT LENGTH: post_text must be 30 to 35 words plus the source URL, in three short sentences of at most 14 words each. Also write post_short, a complete backup version of the same post in at most 25 words, without the URL. Use the space well: an accurate strong hook, why it matters, one concrete insight, and where natural a short discussion question. No filler, no clickbait, 0 to 2 hashtags. Verify with primary or authoritative sources and give the source URL and publication date. Choose the best item from the last 7 days that you can support with at least one reliable source (the primary source if available, otherwise a reputable news outlet, and say so in notes). Return status NO_SUITABLE_TOPIC only if you find nothing at all from the last 7 days. Write the source URL inside post_text.\n\nFRESHNESS: the story must be published within the last 72 hours whenever possible (never older than 7 days), and must be a different story from every topic in the used list above and from any story you might have picked on a previous day. Always state the real publication date shown on the source page.\n\nIMAGE: if you can find a relevant, clear, direct https link to a JPG or PNG image for this topic (for example the main image from the source article or official release, or a news photo of the event), put it in image_url and note where it came from in image_credit. A verified licence is not required, so do not reject a topic because of image rights; leave image_url empty only if you truly find no image. Never invent URLs, dates, statistics or quotes. Do not use em dashes anywhere.\n\nReturn ONLY valid JSON, no markdown fences, with exactly these keys:\n{\"status\":\"READY or NO_SUITABLE_TOPIC\",\"topic\":\"short topic label\",\"post_text\":\"the full post text ready to publish\",\"post_short\":\"backup version, at most 25 words, no URL\",\"source_name\":\"\",\"source_url\":\"original primary source URL\",\"publication_date\":\"YYYY-MM-DD\",\"event_date\":\"YYYY-MM-DD or empty\",\"image_url\":\"direct https link to jpg or png, or empty\",\"image_license\":\"\",\"image_credit\":\"\",\"image_headline\":\"\",\"image_stats\":\"\",\"notes\":\"anything the reviewer should double check\"}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        -928,
+        80
+      ],
+      "name": "Write X",
+      "id": "11bf8588-6897-418b-9b63-d08ec4a08269",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const P = 'twitter', LABEL = 'X';\nconst sd = $getWorkflowStaticData('global');\nconst raw = String($input.first().json.text || $input.first().json.output || '');\nlet d;\ntry { d = JSON.parse(raw.match(/\\{[\\s\\S]*\\}/)[0]); } catch (e) {\n  return [{ json: { platform: P, ok: false, telegram_text: LABEL + ': NOT READY. The model did not return valid JSON. Nothing was published.' } }];\n}\nconst clean = s => String(s || '').replace(/\\s*\\u2014\\s*/g, ', ').trim();\nlet post = clean(d.post_text);\nconst hard = [], soft = [];\n// ---------- LENGTH: always fit X's 280 limit (links count as 23) ----------\nconst xlen = s => { let n = 0; for (const ch of s.replace(/https?:\\/\\/\\S+/g, 'x'.repeat(23))) { const c = ch.codePointAt(0); n += (c > 0x10FF && !(c >= 0x2000 && c <= 0x20FF) && !(c >= 0x2190 && c <= 0x23FF)) || c > 0xFFFF ? 2 : 1; } return n; };\nif (xlen(post) > 280) {\n  const link = (post.match(/https?:\\/\\/\\S+/) || [d.source_url || ''])[0];\n  const strip = s => clean(s).replace(/https?:\\/\\/\\S+/g, '').replace(/[ \\t]{2,}/g, ' ').trim();\n  const withLink = s => (s + ' ' + link).trim();\n  const parts = strip(post).split(/(?<=[.!?])\\s+/).filter(Boolean);\n  const noTags = strip(post).replace(/(?:\\s*#\\w+)+\\s*$/, '');\n  const noQuestion = parts.filter((p, i) => i === 0 || !/\\?$/.test(p)).join(' ');\n  // cut an add-on clause such as \", a model that could...\" from the longest sentence\n  const longest = parts.reduce((m, p, i) => p.length > parts[m].length ? i : m, 0);\n  const cut = (parts[longest] || '').replace(/,\\s+(?:a|an|which|where|making|giving|meaning|while|as|with|so|but|potentially)\\s[^.!?]*[.!?]$/i, '.');\n  const trimmed = parts.map((p, i) => i === longest ? cut : p);\n  const options = [noTags, noQuestion, trimmed.join(' '), trimmed.filter((p, i) => i === 0 || !/\\?$/.test(p)).join(' '), strip(d.post_short)]; // least change first, then the model's own short version\n  for (let i = parts.length - 1; i > 0; i--) options.push(parts.slice(0, i).join(' ')); // then drop sentences from the end\n  const fit = options.filter(Boolean).map(withLink).find(s => xlen(s) <= 280);\n  if (fit) { soft.push('Shortened from ' + xlen(post) + ' to ' + xlen(fit) + ' characters to fit X'); post = fit; }\n}\nif (d.status !== 'READY' || !post) hard.push('No suitable recent topic found');\nif (!/^https:\\/\\//.test(d.source_url || '')) hard.push('Missing or invalid source URL');\nconst pub = new Date(d.publication_date);\nif (isNaN(pub)) hard.push('Publication date missing or unreadable');\nelse if ((Date.now() - pub.getTime()) / 864e5 > 8) hard.push('Source is older than 7 days');\nif ((sd.urls_twitter || []).includes(d.source_url)) hard.push('Source URL already used before (repeat topic)');\nconst tags = (post.match(/#\\w+/g) || []).length;\nlet wlen = 0;\nif (P === 'linkedin' && tags !== 3) soft.push('Hashtags: ' + tags + ' (need exactly 3)');\nif (P === 'twitter') {\n  const t = post.replace(/https?:\\/\\/\\S+/g, 'x'.repeat(23));\n  for (const ch of t) { const c = ch.codePointAt(0); wlen += (c > 0x10FF && !(c >= 0x2000 && c <= 0x20FF) && !(c >= 0x2190 && c <= 0x23FF)) || c > 0xFFFF ? 2 : 1; }\n  if (wlen > 280) hard.push('X weighted length ' + wlen + ' is over 280');\n  else if (wlen < 150) soft.push('X post is short: ' + wlen + ' characters');\n}\nif (P === 'instagram') { if (tags < 3 || tags > 10) soft.push('Hashtags: ' + tags); if (!d.image_url) soft.push('No licensed image found: Instagram needs one, so publishing will be blocked unless you add an image'); }\nif (d.image_url && !/^https:\\/\\/\\S+\\.(jpe?g|png)/i.test(d.image_url)) soft.push('Image URL is not a direct jpg/png link');\nif (d.notes) soft.push('Model note: ' + d.notes);\nconst ok = hard.length === 0;\nif (ok) {\n  sd.recent_twitter = [...(sd.recent_twitter || []), d.topic].slice(-20);\n  sd.urls_twitter = [...(sd.urls_twitter || []), d.source_url].slice(-40);\n}\nconst lines = [LABEL + (ok ? ' DRAFT' : ': NOT READY'), ''];\nif (!ok) { lines.push(hard.join('; '), 'Nothing was published.'); }\nelse {\n  lines.push('Topic: ' + d.topic, 'Source: ' + d.source_name + ' ' + d.source_url, 'Published: ' + d.publication_date + (d.event_date ? ' | Event: ' + d.event_date : ''), '', '-----', post, '-----');\n  if (P === 'twitter') lines.push('X weighted characters: ' + wlen + ' / 280');\n  if (P === 'instagram') lines.push('Image headline: ' + d.image_headline, 'Image stats: ' + d.image_stats);\n  lines.push('Image: ' + (d.image_url || 'NONE') + (d.image_license ? ' | License: ' + d.image_license : '') + (d.image_credit ? ' | Credit: ' + d.image_credit : ''));\n  if (soft.length) lines.push('', 'Check: ' + soft.join(' ; '));\n  lines.push('', 'Save this as a DRAFT in Buffer for review?');\n}\nreturn [{ json: { platform: P, ok, post_text: post, image_url: d.image_url || '', telegram_text: lines.join('\\n') } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -576,
+        80
+      ],
+      "name": "Check X",
+      "id": "54344a8a-afd7-46b9-8843-b3966074170e"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global');\nconst recent = (sd.recent_instagram || []).slice(-20).join(' | ') || 'none yet';\nreturn [{ json: { platform: 'instagram', today: new Date().toISOString().slice(0,10), recent } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1152,
+        272
+      ],
+      "name": "Prep Instagram",
+      "id": "dd35d044-f5ee-4fb0-871a-c9ff85246ce4"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $json.today }} (UTC). Use live web search. Topics already used recently, do NOT repeat them: {{ $json.recent }}.\n\nPrepare ONE Instagram photo post for @your_page, a page building a cricket audience. Cricket only: international, domestic, IPL and other leagues, player achievements, current news, surprising records and comparisons.\n\nTOPIC: Pick the story fans would stop scrolling for: a match-turning spell or innings, a record, a comeback, a big result. It should centre on one or two named players. Avoid administrative news (qualification tables, fixtures, board notices) unless nothing better exists. Prefer the last 48 hours, use the last 72 hours whenever possible and never go older than 7 days. It must differ from every topic in the used list above. Verify every number with credible sources (ESPNcricinfo, ICC, BCCI or other official boards, official league sites) and state the real publication date shown on the source page.\n\nCAPTION (post_text): 60 to 120 words, written like a fan page, not a news agency. Structure, with a blank line between paragraphs:\n1. Hook: one or two very short, punchy sentences with the most striking number or contrast, ending with one or two emojis.\n2. The story: two or three short sentences with names and exact figures, scores in brackets after player names.\n3. The key performance: what turned the game, with figures and who was dismissed or beaten.\n4. Context: one or two sentences on why it matters (career record, comeback, rarity).\n5. A specific question to fans about what happens next, ending with 👇\nKeep hashtags, source names, links and publication dates out of post_text.\n\nStyle example. Copy the structure and energy only, never its facts:\nEngland were 173 for 0. They finished the day 342 for 9. 🏏🔥\n\nBen Duckett (94) and Emilio Gay (84) put on 173 for the first wicket, England's first century opening stand in 13 Tests. Then Anrich Nortje took over.\n\nHis five-over spell after tea brought him 3/20, with Joe Root, Harry Brook and debutant Asa Tribe all out. He finished Day 1 with 6/75, the second six-wicket haul of his Test career.\n\nInjuries have kept him to just 22 Test caps, but on Day 1 he was unplayable.\n\nCan South Africa's batters back him up on Day 2? 👇\n\nHASHTAGS (hashtags): exactly 5, specific first and broad last: the match or series tag (like #SAvENG), the main player, the format or tournament, the team or its nickname, then #Cricket.\n\nIMAGE: Put in image_url a direct https link to a large, sharp photo (at least 1080 pixels wide) of the featured player or moment, for example the main image of the source article. Never use thumbnails, logos, scorecards, graphics or images with text on them. Note where it came from in image_credit. A verified licence is not required, so do not reject a topic because of image rights; leave image_url empty if you find no such photo. Also fill image_subjects with 2 to 4 names used if that photo fails: the full names of the main players exactly as titled on English Wikipedia, most important first.\nFill image_headline with an accurate headline of at most 6 words, and image_stats with at most two key statistics separated by |.\n\nReturn status NO_SUITABLE_TOPIC only if you find no cricket item at all that you can support with a reliable source. Never invent URLs, dates, statistics or quotes. Do not use em dashes anywhere.\n\nReturn ONLY valid JSON, no markdown fences, with line breaks inside post_text written as \\n, and exactly these keys: {\"status\":\"READY or NO_SUITABLE_TOPIC\",\"topic\":\"short topic label\",\"post_text\":\"the caption without hashtags\",\"hashtags\":[\"#One\",\"#Two\",\"#Three\",\"#Four\",\"#Five\"],\"source_name\":\"\",\"source_url\":\"original primary source URL\",\"publication_date\":\"YYYY-MM-DD\",\"event_date\":\"YYYY-MM-DD or empty\",\"image_url\":\"direct https link to a large photo, or empty\",\"image_credit\":\"\",\"image_subjects\":[\"\"],\"image_headline\":\"\",\"image_stats\":\"\",\"notes\":\"anything the reviewer should double check\"}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        -928,
+        272
+      ],
+      "name": "Write Instagram",
+      "id": "7a1be0f9-51cc-4bc4-ab7a-b86d37347d89",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const P = 'instagram', LABEL = 'INSTAGRAM';\nconst sd = $getWorkflowStaticData('global');\nconst raw = String($input.first().json.text || $input.first().json.output || '');\nconst http = this.helpers.httpRequest.bind(this.helpers);\nlet d;\ntry {\n  const body = raw.match(/\\{[\\s\\S]*\\}/)[0];\n  try { d = JSON.parse(body); }\n  catch (e) { d = JSON.parse(body.replace(/\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"/g, s => s.replace(/\\r?\\n/g, '\\\\n'))); } // real line breaks inside the caption\n} catch (e) {\n  return [{ json: { platform: P, ok: false, telegram_text: LABEL + ': NOT READY. The model did not return valid JSON. Nothing was published.' } }];\n}\nconst clean = s => String(s || '').replace(/\\s*\\u2014\\s*/g, ', ').trim();\n\n// ---------- IMAGE: use a photo only if it is really large enough ----------\nconst UA = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' };\nconst WIKI_UA = { 'User-Agent': 'my-n8n-workflow/1.0 (Instagram post helper)' };\nconst enc = s => encodeURIComponent(s).replace(/_/g, '%5F');\nconst getJson = async (url, headers) => {\n  const r = await http({ url, method: 'GET', headers, timeout: 20000 });\n  return typeof r === 'string' ? JSON.parse(r) : r;\n};\nconst imgNotes = [];\nasync function prepare(url) {\n  if (!/^https:\\/\\//.test(url || '')) return null;\n  try {\n    const m = await getJson('https://wsrv.nl/?url=' + enc(url) + '&output=json', UA);\n    const w = Number(m.width), h = Number(m.height);\n    if (!(w >= 1000 && h >= 560)) { imgNotes.push('skipped a small image (' + w + 'x' + h + ')'); return null; }\n    // Tallest Instagram shape this photo can fill without being stretched\n    const size = h >= 1200 ? [1080, 1350] : h >= 960 ? [1080, 1080] : [1080, Math.max(566, Math.min(1080, Math.round(1080 * h / w)))];\n    return 'https://wsrv.nl/?url=' + enc(url) + '&w=' + size[0] + '&h=' + size[1] + '&fit=cover&a=attention&output=jpg&q=95&filename=cricket.jpg';\n  } catch (e) { imgNotes.push('an image link did not open: ' + url.replace(/_/g, '%5F') + ' (' + String(e.message || e).slice(0, 80) + ')'); return null; }\n}\nasync function articleImage() {\n  if (!/^https:\\/\\//.test(d.source_url || '')) return '';\n  try {\n    const html = String(await http({ url: d.source_url, method: 'GET', headers: UA, timeout: 15000 }));\n    const m = html.match(/<meta[^>]+(?:property|name)=[\"'](?:og:image|twitter:image)[\"'][^>]*content=[\"']([^\"']+)[\"']/i) || html.match(/<meta[^>]+content=[\"']([^\"']+)[\"'][^>]*(?:property|name)=[\"'](?:og:image|twitter:image)[\"']/i);\n    return m ? new URL(m[1].replace(/&amp;/g, '&'), d.source_url).href : '';\n  } catch (e) { return ''; }\n}\nasync function playerPhotos(name) {\n  try {\n    const wiki = await getJson('https://en.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=description&titles=' + encodeURIComponent(name), WIKI_UA);\n    const pg = Object.values(wiki.query.pages)[0];\n    if (!/cricket/i.test(pg.description || '')) return []; // must really be a cricketer or cricket page\n    const full = pg.title.replace(/\\s*\\(.*\\)$/, '');\n    const c = await getJson('https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiurlwidth=1920&gsrsearch=' + encodeURIComponent('intitle:\"' + full + '\" filemime:image/jpeg filew:>999 fileh:>799'), WIKI_UA);\n    const txt = (i, k) => String(((i.extmetadata || {})[k] || {}).value || '').replace(/<[^>]+>/g, '').replace(/\\s+/g, ' ').trim();\n    return Object.values((c.query || {}).pages || {}).map(p => ({ ...p.imageinfo[0], title: p.title }))\n      .filter(i => !/\\b(with|and|meets?|meeting|minister|president|pm|governor|award(ed)?|receiv\\w*|felicitat\\w*|statue|wax|fans?|wedding|wife|autograph|signature|poster|logo|team)\\b|&/i.test(i.title.replace(/_/g, ' ').replace(full, '')) && !/office|ministry|government/i.test(txt(i, 'Artist'))) // player alone, no group or official photos\n      .map(i => ({ url: (i.thumburl || i.url).split('?')[0], by: txt(i, 'Artist').slice(0, 60), lic: txt(i, 'LicenseShortName'), date: (txt(i, 'DateTimeOriginal').match(/\\d{4}(-\\d\\d-\\d\\d)?/) || [''])[0], tall: (i.thumbheight || i.height) >= 1200 }))\n      .sort((x, y) => (y.tall - x.tall) || y.date.localeCompare(x.date)); // tall enough for a full portrait post first, then newest\n  } catch (e) { imgNotes.push('photo search failed for ' + name); return []; }\n}\nlet image = await prepare(d.image_url), credit = d.image_credit || 'Found by the model', photoLine = '', generated = false;\nif (!image) { image = await prepare(await articleImage()); credit = 'Main image of the source article, ' + (d.source_name || 'source'); }\nif (!image) {\n  const found = [];\n  for (const name of [].concat(d.image_subjects || []).filter(Boolean).slice(0, 4)) for (const p of (await playerPhotos(String(name))).slice(0, 3)) found.push({ name, p });\n  for (const { name, p } of found) {\n    image = await prepare(p.url);\n    if (image) {\n      credit = 'File photo of ' + name + ', ' + (p.by || 'Wikimedia Commons') + (p.lic ? ', ' + p.lic : '');\n      photoLine = '📷 ' + [p.by, p.lic, 'Wikimedia Commons'].filter(Boolean).join(' / ');\n      break;\n    }\n  }\n}\nif (!image) {\n  // Last resort: a sharp 1080x1350 headline card\n  const wrap = (s, n) => String(s).split(/\\s+/).reduce((a, w) => { const l = a[a.length - 1]; if (l && (l + ' ' + w).length <= n) a[a.length - 1] = l + ' ' + w; else a.push(w); return a; }, []);\n  const labels = wrap(d.image_headline || d.topic || 'Cricket', 15).map(t => ({ text: t, color: '#ffffff', font: { size: 92, weight: 'bold' } }));\n  String(d.image_stats || '').split('|').map(s => s.trim()).filter(Boolean).slice(0, 2).forEach(s => {\n    labels.push({ text: ' ', font: { size: 24 } });\n    wrap(s, 28).forEach(t => labels.push({ text: t, color: '#ffd166', font: { size: 48 } }));\n  });\n  const cfg = { type: 'doughnut', data: { datasets: [{ data: [1], backgroundColor: ['#ffd166'], borderWidth: 0 }] }, options: { cutoutPercentage: 98, layout: { padding: 40 }, legend: { display: false }, plugins: { datalabels: { display: false }, doughnutlabel: { labels } } } };\n  image = 'https://quickchart.io/chart?w=1080&h=1350&devicePixelRatio=1&f=png&bkg=%230b3d2e&c=' + enc(JSON.stringify(cfg));\n  credit = 'Headline card (no good photo found)';\n  generated = true;\n}\n\n// ---------- CAPTION: short paragraphs, then exactly 5 hashtags ----------\nconst inText = String(d.post_text || '').match(/#[\\p{L}\\p{N}_]+/gu) || [];\nlet caption = clean(d.post_text).replace(/(?:\\s*#[\\p{L}\\p{N}_]+)+\\s*$/u, '').replace(/#(?=[\\p{L}\\p{N}])/gu, '').trim();\nif (caption && !/\\n/.test(caption)) {\n  const s = caption.split(/(?<=[a-z0-9)]{2}[.!?])\\s+(?=[A-Z])/);\n  caption = [s[0]].concat(s.slice(1).reduce((a, x, i) => { if (i % 2) a[a.length - 1] += ' ' + x; else a.push(x); return a; }, [])).join('\\n\\n');\n}\nconst seen = new Set(), hashtags = [];\nfor (const t of [].concat(d.hashtags || [], inText, d.image_subjects || [], ['Cricket', 'CricketNews', 'CricketFans', 'CricketLovers', 'InternationalCricket'])) {\n  const w = String(t).replace(/[^\\p{L}\\p{N}]/gu, ''), k = w.toLowerCase();\n  if (w && !/^\\d+$/.test(w) && !seen.has(k) && hashtags.length < 5) { seen.add(k); hashtags.push('#' + w); }\n}\nconst post = caption ? [caption, photoLine, hashtags.join(' ')].filter(Boolean).join('\\n\\n') : '';\n\n// ---------- CHECKS ----------\nconst hard = [], soft = [];\nif (d.status !== 'READY' || !post) hard.push('No suitable recent topic found');\nif (!/^https:\\/\\//.test(d.source_url || '')) hard.push('Missing or invalid source URL');\nconst pub = new Date(d.publication_date);\nif (isNaN(pub)) hard.push('Publication date missing or unreadable');\nelse if ((Date.now() - pub.getTime()) / 864e5 > 8) hard.push('Source is older than 7 days');\nif ((sd.urls_instagram || []).includes(d.source_url)) hard.push('Source URL already used before (repeat topic)');\nif (post.length > 2200) hard.push('Caption is over the 2200 character limit');\nif (caption.length < 250) soft.push('Caption is short (' + caption.length + ' characters)');\nif (generated) soft.push('No good photo found, using a headline card');\nif (imgNotes.length) soft.push('Images: ' + imgNotes.join(', '));\nif (d.notes) soft.push('Model note: ' + d.notes);\nconst ok = hard.length === 0;\nif (ok) {\n  sd.recent_instagram = [...(sd.recent_instagram || []), d.topic].slice(-20);\n  sd.urls_instagram = [...(sd.urls_instagram || []), d.source_url].slice(-40);\n}\nconst lines = [LABEL + (ok ? ' DRAFT' : ': NOT READY'), ''];\nif (!ok) { lines.push(hard.join('; '), 'Nothing was published.'); }\nelse {\n  lines.push('Topic: ' + d.topic, 'Source: ' + d.source_name + ' ' + String(d.source_url).replace(/_/g, '%5F'), 'Published: ' + d.publication_date + (d.event_date ? ' | Event: ' + d.event_date : ''), '', '-----', post, '-----');\n  lines.push('Image: ' + (generated ? 'headline card' : image), 'Image credit: ' + credit);\n  if (soft.length) lines.push('', 'Check: ' + soft.join(' ; '));\n  lines.push('', 'Save this as a DRAFT in Buffer for review?');\n}\nreturn [{ json: { platform: P, ok, post_text: post, image_url: image, telegram_text: lines.join('\\n') } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -576,
+        272
+      ],
+      "name": "Check Instagram",
+      "id": "b1ac5afc-6012-490a-bd04-6d2611862e7e"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -352,
+        16
+      ],
+      "name": "Merge drafts",
+      "id": "ba403b9a-6f62-419a-9c15-f641304d2d68"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "IsReady1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        96,
+        -176
+      ],
+      "name": "Is Ready",
+      "id": "815620c7-5b09-4ec8-ae56-aa0679250598"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "message": "={{ $json.telegram_text }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        320,
+        -256
+      ],
+      "name": "Ask approval on Telegram",
+      "webhookId": "9aa6a173-8da0-471c-92ad-106632af235d",
+      "id": "6a3f25c5-de05-4988-b925-0053f87db63e"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "Approved1",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        544,
+        -256
+      ],
+      "name": "Approved?",
+      "id": "d4d12960-040d-48ea-a999-1f51a0a47995"
+    },
+    {
+      "parameters": {
+        "jsCode": "const it = $('Is Ready').item.json;\nconst CH = {\"linkedin\":\"YOUR_LINKEDIN_CHANNEL_ID\",\"twitter\":\"YOUR_TWITTER_CHANNEL_ID\",\"instagram\":\"YOUR_INSTAGRAM_CHANNEL_ID\"};\nif (!CH[it.platform]) throw new Error('No Buffer channel for ' + it.platform);\nif (it.platform === 'instagram' && !it.image_url) throw new Error('Instagram needs an image and none was found. Not published.');\nconst DRAFT_ONLY = true; // set to false later to publish about 2 minutes after approval\nconst input = { text: it.post_text, channelId: CH[it.platform], schedulingType: 'automatic' };\nif (DRAFT_ONLY) { input.mode = 'addToQueue'; input.saveToDraft = true; } else { input.mode = 'customScheduled'; input.dueAt = new Date(Date.now() + 2 * 60 * 1000).toISOString(); }\nif (it.image_url) input.assets = [{ image: { url: it.image_url } }];\nif (it.platform === 'instagram') input.metadata = { instagram: { type: 'post', shouldShareToFeed: true } };\nconst query = 'mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message } } }';\nreturn [{ json: { platform: it.platform, draft: DRAFT_ONLY, body: { query, variables: { input } } } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        -320
+      ],
+      "name": "Build Buffer Request",
+      "id": "db0f50a8-2cf2-4148-a9c2-0c2c2af8c603",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.buffer.com",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        992,
+        -400
+      ],
+      "name": "Buffer createPost",
+      "id": "a888723b-c3ce-4a83-bbf7-1da29247bdcc",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=Buffer: {{ $json.data?.createPost?.post ? 'saved as ' + ($json.data.createPost.post.status || 'sent') + ' (post ' + $json.data.createPost.post.id + ')' : 'did NOT accept the post: ' + JSON.stringify($json.errors || $json.data?.createPost || $json) }}\nPlatform: {{ $('Build Buffer Request').first().json.platform }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1216,
+        -112
+      ],
+      "name": "Report result",
+      "webhookId": "f4474645-919d-4285-8384-e0de3f771cf4",
+      "id": "b3b9de2f-ddaa-451d-b751-cf878a5ded63"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.telegram_text || ($json.data ? 'Skipped. Nothing was published.' : 'Not published: ' + (($json.error && $json.error.message) || 'blocked')) }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        992,
+        -80
+      ],
+      "name": "Report not published",
+      "webhookId": "938ea64f-cef5-4e0c-a71e-442e1a6dc9d7",
+      "id": "5e8629a7-7abb-49c5-8236-6466e0ef7108"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -128,
+        32
+      ],
+      "name": "Loop Over Items",
+      "id": "e6b17c36-ec19-45ec-9558-fb769ce64c95"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prep LinkedIn",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prep X",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prep Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (test)": {
+      "main": [
+        [
+          {
+            "node": "Prep LinkedIn",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prep X",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prep Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Write LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write LinkedIn",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Write X",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Write Instagram",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Check LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep X": {
+      "main": [
+        [
+          {
+            "node": "Write X",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write X": {
+      "main": [
+        [
+          {
+            "node": "Check X",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Instagram": {
+      "main": [
+        [
+          {
+            "node": "Write Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Instagram": {
+      "main": [
+        [
+          {
+            "node": "Check Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Merge drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check X": {
+      "main": [
+        [
+          {
+            "node": "Merge drafts",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Check Instagram": {
+      "main": [
+        [
+          {
+            "node": "Merge drafts",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge drafts": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Ready": {
+      "main": [
+        [
+          {
+            "node": "Ask approval on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report not published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask approval on Telegram": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Build Buffer Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report not published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Buffer Request": {
+      "main": [
+        [
+          {
+            "node": "Buffer createPost",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report not published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buffer createPost": {
+      "main": [
+        [
+          {
+            "node": "Report result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Is Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report result": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report not published": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "timeSavedPerExecution": 45
+  }
+}
