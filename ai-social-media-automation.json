@@ -147,7 +147,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Today is {{ $json.today }} (UTC). Use live web search. Topics already used recently, do NOT repeat them: {{ $json.recent }}.\n\nPrepare ONE Instagram photo post for @your_page, a page building a cricket audience. Cricket only: international, domestic, IPL and other leagues, player achievements, current news, surprising records and comparisons.\n\nTOPIC: Pick the story fans would stop scrolling for: a match-turning spell or innings, a record, a comeback, a big result. It should centre on one or two named players. Avoid administrative news (qualification tables, fixtures, board notices) unless nothing better exists. Prefer the last 48 hours, use the last 72 hours whenever possible and never go older than 7 days. It must differ from every topic in the used list above. Verify every number with credible sources (ESPNcricinfo, ICC, BCCI or other official boards, official league sites) and state the real publication date shown on the source page.\n\nCAPTION (post_text): 60 to 120 words, written like a fan page, not a news agency. Structure, with a blank line between paragraphs:\n1. Hook: one or two very short, punchy sentences with the most striking number or contrast, ending with one or two emojis.\n2. The story: two or three short sentences with names and exact figures, scores in brackets after player names.\n3. The key performance: what turned the game, with figures and who was dismissed or beaten.\n4. Context: one or two sentences on why it matters (career record, comeback, rarity).\n5. A specific question to fans about what happens next, ending with 👇\nKeep hashtags, source names, links and publication dates out of post_text.\n\nStyle example. Copy the structure and energy only, never its facts:\nEngland were 173 for 0. They finished the day 342 for 9. 🏏🔥\n\nBen Duckett (94) and Emilio Gay (84) put on 173 for the first wicket, England's first century opening stand in 13 Tests. Then Anrich Nortje took over.\n\nHis five-over spell after tea brought him 3/20, with Joe Root, Harry Brook and debutant Asa Tribe all out. He finished Day 1 with 6/75, the second six-wicket haul of his Test career.\n\nInjuries have kept him to just 22 Test caps, but on Day 1 he was unplayable.\n\nCan South Africa's batters back him up on Day 2? 👇\n\nHASHTAGS (hashtags): exactly 5, specific first and broad last: the match or series tag (like #SAvENG), the main player, the format or tournament, the team or its nickname, then #Cricket.\n\nIMAGE: Put in image_url a direct https link to a large, sharp photo (at least 1080 pixels wide) of the featured player or moment, for example the main image of the source article. Never use thumbnails, logos, scorecards, graphics or images with text on them. Note where it came from in image_credit. A verified licence is not required, so do not reject a topic because of image rights; leave image_url empty if you find no such photo. Also fill image_subjects with 2 to 4 names used if that photo fails: the full names of the main players exactly as titled on English Wikipedia, most important first.\nFill image_headline with an accurate headline of at most 6 words, and image_stats with at most two key statistics separated by |.\n\nReturn status NO_SUITABLE_TOPIC only if you find no cricket item at all that you can support with a reliable source. Never invent URLs, dates, statistics or quotes. Do not use em dashes anywhere.\n\nReturn ONLY valid JSON, no markdown fences, with line breaks inside post_text written as \\n, and exactly these keys: {\"status\":\"READY or NO_SUITABLE_TOPIC\",\"topic\":\"short topic label\",\"post_text\":\"the caption without hashtags\",\"hashtags\":[\"#One\",\"#Two\",\"#Three\",\"#Four\",\"#Five\"],\"source_name\":\"\",\"source_url\":\"original primary source URL\",\"publication_date\":\"YYYY-MM-DD\",\"event_date\":\"YYYY-MM-DD or empty\",\"image_url\":\"direct https link to a large photo, or empty\",\"image_credit\":\"\",\"image_subjects\":[\"\"],\"image_headline\":\"\",\"image_stats\":\"\",\"notes\":\"anything the reviewer should double check\"}",
+        "text": "=Today is {{ $json.today }} (UTC). Use live web search. Topics already used recently, do NOT repeat them: {{ $json.recent }}.\n\nPrepare ONE Instagram photo post for @your_page, a page building a cricket audience. Cricket only: international, domestic, IPL and other leagues, player achievements, current news, surprising records and comparisons.\n\nTOPIC: Pick the story fans would stop scrolling for: a match-turning spell or innings, a record, a comeback, a big result. It should centre on one or two named players. Avoid administrative news (qualification tables, fixtures, board notices) unless nothing better exists. Prefer the last 48 hours, use the last 72 hours whenever possible and never go older than 7 days. It must differ from every topic in the used list above. Verify figures with a credible source: ESPNcricinfo, Cricbuzz, ICC, BCCI or other official boards, official league sites, or major news outlets such as BBC Sport, Reuters, The Hindu, The Indian Express, The Guardian or Sky Sports. One such source is enough. If only some figures can be confirmed, write the post using only those and leave the others out; do not reject the topic for that. State the real publication date shown on the source page or in the search result.\n\nCAPTION (post_text): 60 to 120 words, written like a fan page, not a news agency. Structure, with a blank line between paragraphs:\n1. Hook: one or two very short, punchy sentences with the most striking number or contrast, ending with one or two emojis.\n2. The story: two or three short sentences with names and exact figures, scores in brackets after player names.\n3. The key performance: what turned the game, with figures and who was dismissed or beaten.\n4. Context: one or two sentences on why it matters (career record, comeback, rarity).\n5. A specific question to fans about what happens next, ending with 👇\nKeep hashtags, source names, links and publication dates out of post_text.\n\nStyle example. Copy the structure and energy only, never its facts:\nEngland were 173 for 0. They finished the day 342 for 9. 🏏🔥\n\nBen Duckett (94) and Emilio Gay (84) put on 173 for the first wicket, England's first century opening stand in 13 Tests. Then Anrich Nortje took over.\n\nHis five-over spell after tea brought him 3/20, with Joe Root, Harry Brook and debutant Asa Tribe all out. He finished Day 1 with 6/75, the second six-wicket haul of his Test career.\n\nInjuries have kept him to just 22 Test caps, but on Day 1 he was unplayable.\n\nCan South Africa's batters back him up on Day 2? 👇\n\nHASHTAGS (hashtags): exactly 5, specific first and broad last: the match or series tag (like #SAvENG), the main player, the format or tournament, the team or its nickname, then #Cricket.\n\nIMAGE: Put in image_url a direct https link to a large, sharp photo (at least 1080 pixels wide) of the featured player or moment, for example the main image of the source article. Never use thumbnails, logos, scorecards, graphics or images with text on them. Note where it came from in image_credit. A verified licence is not required, so do not reject a topic because of image rights; leave image_url empty if you find no such photo. Also fill image_subjects with 2 to 4 names used if that photo fails: the full names of the main players exactly as titled on English Wikipedia, most important first.\nFill image_headline with an accurate headline of at most 6 words, and image_stats with at most two key statistics separated by |.\n\nReturn status NO_SUITABLE_TOPIC only if you find no cricket item at all that you can support with a reliable source. Never invent URLs, dates, statistics or quotes. Do not use em dashes anywhere.\n\nReturn ONLY valid JSON, no markdown fences, with line breaks inside post_text written as \\n, and exactly these keys: {\"status\":\"READY or NO_SUITABLE_TOPIC\",\"topic\":\"short topic label\",\"post_text\":\"the caption without hashtags\",\"hashtags\":[\"#One\",\"#Two\",\"#Three\",\"#Four\",\"#Five\"],\"source_name\":\"\",\"source_url\":\"original primary source URL\",\"publication_date\":\"YYYY-MM-DD\",\"event_date\":\"YYYY-MM-DD or empty\",\"image_url\":\"direct https link to a large photo, or empty\",\"image_credit\":\"\",\"image_subjects\":[\"\"],\"image_headline\":\"\",\"image_stats\":\"\",\"notes\":\"anything the reviewer should double check\"}",
         "batching": {}
       },
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
@@ -158,6 +158,57 @@
       ],
       "name": "Write Instagram",
       "id": "7a1be0f9-51cc-4bc4-ab7a-b86d37347d89",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ig-retry-1",
+              "leftValue": "={{ !/\"status\"\\s*:\\s*\"READY\"/.test(String($json.text || $json.output || \"\")) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1152,
+        496
+      ],
+      "name": "Instagram Needs Retry?",
+      "id": "5b0c7c1e-6a51-4a0e-9d11-1f2f6c0f7a11"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $('Prep Instagram').first().json.today }} (UTC). Use live web search. Topics already used recently, do NOT repeat them: {{ $('Prep Instagram').first().json.recent }}.\n\nSECOND ATTEMPT: a first search today found no usable story. Keep it simple this time: search for the result of one completed cricket match from the last 7 days (international, IPL or any major league, men or women), open one report or scorecard of it, and write the post about that match and its best performer. Two or three confirmed figures are enough. If no match works, use any other confirmed cricket news from the last 7 days.\n\nPrepare ONE Instagram photo post for @your_page, a page building a cricket audience. Cricket only: international, domestic, IPL and other leagues, player achievements, current news, surprising records and comparisons.\n\nTOPIC: Pick the story fans would stop scrolling for: a match-turning spell or innings, a record, a comeback, a big result. It should centre on one or two named players. Avoid administrative news (qualification tables, fixtures, board notices) unless nothing better exists. Prefer the last 48 hours, use the last 72 hours whenever possible and never go older than 7 days. It must differ from every topic in the used list above. Verify figures with a credible source: ESPNcricinfo, Cricbuzz, ICC, BCCI or other official boards, official league sites, or major news outlets such as BBC Sport, Reuters, The Hindu, The Indian Express, The Guardian or Sky Sports. One such source is enough. If only some figures can be confirmed, write the post using only those and leave the others out; do not reject the topic for that. State the real publication date shown on the source page or in the search result.\n\nCAPTION (post_text): 60 to 120 words, written like a fan page, not a news agency. Structure, with a blank line between paragraphs:\n1. Hook: one or two very short, punchy sentences with the most striking number or contrast, ending with one or two emojis.\n2. The story: two or three short sentences with names and exact figures, scores in brackets after player names.\n3. The key performance: what turned the game, with figures and who was dismissed or beaten.\n4. Context: one or two sentences on why it matters (career record, comeback, rarity).\n5. A specific question to fans about what happens next, ending with 👇\nKeep hashtags, source names, links and publication dates out of post_text.\n\nStyle example. Copy the structure and energy only, never its facts:\nEngland were 173 for 0. They finished the day 342 for 9. 🏏🔥\n\nBen Duckett (94) and Emilio Gay (84) put on 173 for the first wicket, England's first century opening stand in 13 Tests. Then Anrich Nortje took over.\n\nHis five-over spell after tea brought him 3/20, with Joe Root, Harry Brook and debutant Asa Tribe all out. He finished Day 1 with 6/75, the second six-wicket haul of his Test career.\n\nInjuries have kept him to just 22 Test caps, but on Day 1 he was unplayable.\n\nCan South Africa's batters back him up on Day 2? 👇\n\nHASHTAGS (hashtags): exactly 5, specific first and broad last: the match or series tag (like #SAvENG), the main player, the format or tournament, the team or its nickname, then #Cricket.\n\nIMAGE: Put in image_url a direct https link to a large, sharp photo (at least 1080 pixels wide) of the featured player or moment, for example the main image of the source article. Never use thumbnails, logos, scorecards, graphics or images with text on them. Note where it came from in image_credit. A verified licence is not required, so do not reject a topic because of image rights; leave image_url empty if you find no such photo. Also fill image_subjects with 2 to 4 names used if that photo fails: the full names of the main players exactly as titled on English Wikipedia, most important first.\nFill image_headline with an accurate headline of at most 6 words, and image_stats with at most two key statistics separated by |.\n\nReturn status NO_SUITABLE_TOPIC only if you find no cricket item at all that you can support with a reliable source. Never invent URLs, dates, statistics or quotes. Do not use em dashes anywhere.\n\nReturn ONLY valid JSON, no markdown fences, with line breaks inside post_text written as \\n, and exactly these keys: {\"status\":\"READY or NO_SUITABLE_TOPIC\",\"topic\":\"short topic label\",\"post_text\":\"the caption without hashtags\",\"hashtags\":[\"#One\",\"#Two\",\"#Three\",\"#Four\",\"#Five\"],\"source_name\":\"\",\"source_url\":\"original primary source URL\",\"publication_date\":\"YYYY-MM-DD\",\"event_date\":\"YYYY-MM-DD or empty\",\"image_url\":\"direct https link to a large photo, or empty\",\"image_credit\":\"\",\"image_subjects\":[\"\"],\"image_headline\":\"\",\"image_stats\":\"\",\"notes\":\"anything the reviewer should double check\"}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        -832,
+        480
+      ],
+      "name": "Retry Instagram",
+      "id": "3c9e4b52-7d1a-4f86-b0c3-58e2a6d91f47",
       "onError": "continueRegularOutput"
     },
     {
@@ -433,6 +484,11 @@
             "node": "Write Instagram",
             "type": "ai_languageModel",
             "index": 0
+          },
+          {
+            "node": "Retry Instagram",
+            "type": "ai_languageModel",
+            "index": 0
           }
         ]
       ]
@@ -485,7 +541,7 @@
       "main": [
         [
           {
-            "node": "Check Instagram",
+            "node": "Instagram Needs Retry?",
             "type": "main",
             "index": 0
           }
@@ -640,6 +696,35 @@
         [
           {
             "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram Needs Retry?": {
+      "main": [
+        [
+          {
+            "node": "Retry Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Instagram": {
+      "main": [
+        [
+          {
+            "node": "Check Instagram",
             "type": "main",
             "index": 0
           }
