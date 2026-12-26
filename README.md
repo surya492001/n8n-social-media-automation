@@ -17,6 +17,7 @@ flowchart LR
 ```
 
 - Drafts arrive **one at a time**. The next one is sent after you answer the current one.
+- If the first Instagram search doesn't return a usable story, the workflow **tries once more** with a simpler search. If that fails too, Instagram is skipped for the day and Telegram tells you.
 - Nothing is published automatically. Approved posts are saved as **drafts** in Buffer.
 - If a run fails, a second workflow sends you an alert on Telegram.
 
@@ -31,7 +32,7 @@ flowchart LR
 | [Telegram](https://telegram.org) | Approve or reject buttons | Free |
 | [OpenRouter](https://openrouter.ai) | The AI that writes the posts | **Pay per use** |
 
-The workflow uses the `perplexity/sonar-pro` model because it can search the web. OpenRouter charges for each run, so add a small amount of credit and set a spending limit on your key.
+The workflow uses the `perplexity/sonar-pro` model because it can search the web. OpenRouter charges for each run, and an Instagram retry adds one more request, so add a small amount of credit and set a spending limit on your key.
 
 ## Files
 
@@ -178,7 +179,7 @@ const CH = {"linkedin":"YOUR_LINKEDIN_CHANNEL_ID","twitter":"YOUR_TWITTER_CHANNE
 
 **Topics**
 
-The prompts are in **Write LinkedIn**, **Write X** and **Write Instagram**. The LinkedIn and X prompts cover AI, science and technology. The Instagram one covers cricket. Replace `@your_page` with your own page, and change the topic if you like. Keep the "Return ONLY valid JSON" part, because the next steps depend on it.
+The prompts are in **Write LinkedIn**, **Write X**, **Write Instagram** and **Retry Instagram**. The LinkedIn and X prompts cover AI, science and technology. The two Instagram prompts cover cricket. Replace `@your_page` with your own page in **both** of them. If you change the topic, change it in both too. Keep the "Return ONLY valid JSON" part, because the next steps depend on it.
 
 Click **Save** in both workflows.
 
@@ -292,7 +293,8 @@ If you also run this workflow on another computer, turn that one off, or you'll 
 | `Bad Request: message text is empty` in **Report result** | Use the text shown below this table |
 | Only one draft arrived | Answer it. The others wait their turn |
 | The approval link is slow | n8n is waking up. Give it a minute or two |
-| Instagram post is blocked | No suitable image was found. Instagram posts need one |
+| `INSTAGRAM: NOT READY` with "No suitable recent topic found" | Both searches came back without a usable story. Nothing is broken, and it runs again the next day |
+| The Instagram image is a plain headline card | No large enough photo was found, so the workflow made a card instead. You can swap the image in Buffer before publishing |
 
 Text for **Report result**:
 
